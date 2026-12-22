@@ -42,7 +42,7 @@ FACE = {
 def lines(z, w, h):
     """Thin outline where depth or material changes; leaves and sky are left alone."""
     d, i, a = z["d"], z["id"], z["a"]
-    leaf = np.isin(i, [S.names[n] for n in ("leaf1", "leaf2", "leafd", "palm", "grass", "bark", "box")]) | (d > 260) | (a < .5)
+    leaf = np.isin(i, [S.names[n] for n in ("leaf1", "leaf2", "leafd", "palm", "grass", "bark", "box")]) | (d > 240) | (a < .5)
     e = np.zeros((h, w), bool)
     dx, dy = np.abs(d[:, 2:] - 2 * d[:, 1:-1] + d[:, :-2]) > .035, np.abs(d[2:] - 2 * d[1:-1] + d[:-2]) > .035
     e[:, 1:-1] |= dx & (np.abs(d[:, 2:] - d[:, :-2]) > .03)

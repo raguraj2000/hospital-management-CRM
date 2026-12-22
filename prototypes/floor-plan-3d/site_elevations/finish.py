@@ -4,6 +4,8 @@ import os
 import numpy as np
 from PIL import Image
 
+import scene
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.environ.get("ELEV_WORK", os.path.join(HERE, "work"))
 
@@ -33,15 +35,34 @@ def sky(h, w, pale):
     return (s * (1 - pale) + 250 * pale) / 255
 
 
+def smooth(rgb, mask, r):
+    """Box average of the masked pixels only, r pixels each way."""
+    m = np.pad(mask.astype(np.float64)[..., None], ((r + 1, r), (r + 1, r), (0, 0)))
+    c = np.pad(rgb * mask[..., None].astype(np.float64), ((r + 1, r), (r + 1, r), (0, 0)))
+    k, h, w = 2 * r + 1, *mask.shape
+    box = lambda q: (lambda t: t[k:, k:] - t[:-k, k:] - t[k:, :-k] + t[:-k, :-k])(q.cumsum(0).cumsum(1))[:h, :w]
+    return (box(c) / np.maximum(box(m), 1)).astype(np.float32)
+
+
+def clean(rgb, ids):
+    """Fill the odd pixel the tracer lost, and take the grain out of the glass."""
+    bad = ~np.isfinite(rgb).all(-1)
+    rgb = np.where(bad[..., None], 0, rgb)
+    if bad.any():
+        rgb = np.where(bad[..., None], smooth(rgb, ~bad, 2), rgb)
+    glass = ids == scene.names["darkglass"]
+    return np.where(glass[..., None], smooth(rgb, glass, 4), rgb) if glass.any() else rgb
+
+
 def picture(view, exposure=.52):
     z = np.load(os.path.join(WORK, view + ".npz"))
-    rgb, a, d = z["rgb"], z["a"][..., None], z["d"][..., None]
+    rgb, a, d = clean(z["rgb"], z["id"]), z["a"][..., None], z["d"][..., None]
     h, w, _ = rgb.shape
     ortho = z["cam"][0] == 0
     air = np.array([214, 224, 232], np.float32) / 255
     img = film(rgb * exposure)
     if ortho:                                                   # quiet the trees behind the building
-        k = np.where(d > 262, .70, 0) * (d < 1e5)
+        k = np.where(d > 240, .70, 0) * (d < 1e5)
     else:
         k = (1 - np.exp(-np.maximum(d - 90, 0) / 520)) * (d < 1e5)
     img = img * (1 - k) + air * k
