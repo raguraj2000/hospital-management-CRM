@@ -1,5 +1,6 @@
-"""python3 site_elevations/render.py VIEW [width] [spp]     VIEW: west, south (orthographic), west_photo, south_photo
-Builds scene.py for that view, path-traces it with pt.c (compiled on first use) and writes work/VIEW.npz."""
+"""python3 site_elevations/render.py VIEW [width] [spp] [x0 y0 x1 y1]     VIEW: west, south (orthographic), west_photo, south_photo
+Builds scene.py for that view, path-traces it with pt.c (compiled on first use) and writes work/VIEW.npz.
+With the four pixel numbers only that part is traced again and set into the VIEW.npz already there."""
 import os
 import subprocess
 import sys
@@ -56,11 +57,21 @@ def main():
     with tempfile.TemporaryDirectory(dir=WORK) as t:
         n = S.write(t + "/s.bin")
         open(t + "/c.txt", "w").write(" ".join(f"{x:.7g}" for x in cam))
-        subprocess.check_call([exe, t + "/s.bin", t + "/c.txt", t + "/o.bin", str(w), str(h), str(spp)])
+        subprocess.check_call([exe, t + "/s.bin", t + "/c.txt", t + "/o.bin", str(w), str(h), str(spp), *sys.argv[4:8]])
         d = np.fromfile(t + "/o.bin", np.float32)
     k = w * h
-    np.savez(os.path.join(WORK, view + ".npz"), rgb=d[:3 * k].reshape(h, w, 3), a=d[3 * k:4 * k].reshape(h, w), n=d[4 * k:7 * k].reshape(h, w, 3).astype(np.float16),
-             d=d[7 * k:8 * k].reshape(h, w), id=d[8 * k:9 * k].reshape(h, w).astype(np.int16), cam=np.array(cam))
+    new = dict(rgb=d[:3 * k].reshape(h, w, 3), a=d[3 * k:4 * k].reshape(h, w), n=d[4 * k:7 * k].reshape(h, w, 3).astype(np.float16),
+               d=d[7 * k:8 * k].reshape(h, w), id=d[8 * k:9 * k].reshape(h, w).astype(np.int16))
+    path = os.path.join(WORK, view + ".npz")
+    if len(sys.argv) > 7:
+        x0, y0, x1, y1 = (int(q) for q in sys.argv[4:8])
+        cut = np.s_[y0 + 20:y1 - 20, x0 + 20:x1 - 20]                # the rim lacks neighbours for the denoiser
+        old = np.load(path)
+        for q in new:
+            whole = old[q].copy()
+            whole[cut] = new[q][cut]
+            new[q] = whole
+    np.savez(path, **new, cam=np.array(cam))
     print(view, w, h, "triangles", n)
 
 

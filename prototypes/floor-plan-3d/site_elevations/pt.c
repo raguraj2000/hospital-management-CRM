@@ -1,5 +1,5 @@
 // Small CPU path tracer for the site elevations. No dependencies: gcc -O3 -march=native -ffast-math -fopenmp pt.c -o pt -lm
-//   pt scene.bin camera.txt out.bin width height spp
+//   pt scene.bin camera.txt out.bin width height spp [x0 y0 x1 y1]     (the last four trace only that part of the picture)
 // Units are feet, X east, Y north, Z up from the first-floor finished floor. Sun sampled directly, sky by escaping rays,
 // 4 bounces, then an edge-aware a-trous denoise of the light (surface colour is divided out first, so texture stays sharp).
 #include <math.h>
@@ -145,10 +145,10 @@ int main(int ac, char **av) {
   // camera: persp(0/1) eye fwd right up scale(ft half-width | tan half-angle) shift_y ; sun
   f = fopen(av[2], "r"); float q[18]; for (int i = 0; i < 18; i++) if (fscanf(f, "%f", q + i) != 1) return 1; fclose(f);
   int persp = (int)q[0]; V eye = v3(q[1], q[2], q[3]), fw = v3(q[4], q[5], q[6]), rt = v3(q[7], q[8], q[9]), up = v3(q[10], q[11], q[12]); float sc = q[13], shy = q[14]; SUN = norm(v3(q[15], q[16], q[17]));
-  int w = atoi(av[4]), H = atoi(av[5]), spp = atoi(av[6]); long np = (long)w * H; float *col = calloc(np * 3, 4), *al = calloc(np * 3, 4), *no = calloc(np * 3, 4), *de = calloc(np, 4), *ap = calloc(np, 4), *id = calloc(np, 4), *mx = calloc(np, 4), *var = calloc(np, 4);
+  int w = atoi(av[4]), H = atoi(av[5]), spp = atoi(av[6]), cx0 = 0, cy0 = 0, cx1 = w, cy1 = H; if (ac > 10) { cx0 = atoi(av[7]); cy0 = atoi(av[8]); cx1 = atoi(av[9]); cy1 = atoi(av[10]); } long np = (long)w * H; float *col = calloc(np * 3, 4), *al = calloc(np * 3, 4), *no = calloc(np * 3, 4), *de = calloc(np, 4), *ap = calloc(np, 4), *id = calloc(np, 4), *mx = calloc(np, 4), *var = calloc(np, 4);
   double t0 = omp_get_wtime();
 #pragma omp parallel for schedule(dynamic, 4)
-  for (int y = 0; y < H; y++) for (int x = 0; x < w; x++) { uint32_t s = hsh(x, y, 77) | 1; V C = {0, 0, 0}, A = {0, 0, 0}, Nn = {0, 0, 0}; float D = 0, al2 = 0, l1 = 0, l2 = 0; int hit = 0, fid = -1, first = -1, mix = 0; int g = (int)sqrtf(spp); if (g < 1) g = 1; int tot = g * g;
+  for (int y = 0; y < H; y++) for (int x = 0; x < w; x++) { if (x < cx0 || y < cy0 || x >= cx1 || y >= cy1) { de[(long)y * w + x] = 1e6f; id[(long)y * w + x] = -1; continue; } uint32_t s = hsh(x, y, 77) | 1; V C = {0, 0, 0}, A = {0, 0, 0}, Nn = {0, 0, 0}; float D = 0, al2 = 0, l1 = 0, l2 = 0; int hit = 0, fid = -1, first = -1, mix = 0; int g = (int)sqrtf(spp); if (g < 1) g = 1; int tot = g * g;
     for (int k = 0; k < tot; k++) { float jx = ((k % g) + rnd(&s)) / g, jy = ((k / g) + rnd(&s)) / g, a = ((x + jx) / w * 2 - 1) * sc, c = (1 - (y + jy) / H * 2) * sc * H / w + shy; V o, d;
       if (persp) { o = eye; d = norm(add(fw, add(mul(rt, a), mul(up, c)))); } else { o = add(eye, add(mul(rt, a), mul(up, c))); d = fw; }
       V aa, nn1; float dd; int mi, ms; V l = shade(o, d, &s, &aa, &nn1, &dd, &mi, &ms); if (ms) continue; hit++; C = add(C, l); A = add(A, aa); Nn = add(Nn, nn1); D += dd; if (first < 0) first = mi; else if (first != mi) mix = 1; if (fid < 0 || k == (g / 2) * g + g / 2) fid = mi; float lu = (l.x + l.y + l.z) / (aa.x + aa.y + aa.z + .03f); l1 += lu; l2 += lu * lu; }

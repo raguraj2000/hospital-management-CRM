@@ -30,10 +30,10 @@ FACE = {
               ((5.0, 5.4), None, "Rolling shutters, 7 ft wide", PLAN), ((28.5, 4.9), None, "Store 3 door, 3 ft wide", PLAN), ((33.8, 6.2), None, "Stair up to the roof", PLAN), ((37.4, 6.2), None, "Walk path to the entrance", PLAN), ((23.6, 1.9), None, "Parapet with slots, blue band and pilasters", PHOTO),
               ((18.0, -1.3), None, "Blue sheet awning on two painted posts", PHOTO), ((4.4, -7.4), None, "Aluminium shop doors", PHOTO), ((21.4, -7.6), None, "Open shop", PHOTO), ((33.6, -5.2), None, "Glazed shopfront", PHOTO), ((41.5, -6.6), None, "Outside stair", PHOTO)]),
     "south": dict(
-        title="SOUTH ELEVATION", sub="Entrance side", photo_gaps=(1, 2, 3),      # the window is known from the photo only
-        chains=[("First floor", PLAN, [43.5, 38.0, 33.7, 29.7, 24.0, *S.MAIN[::-1], 13.3, 0]), ("Ground floor", PHOTO, [43.0, 24.0, 22.6, 20.0, 13.6, 12.0, 7.2, 4.6, 1.0]), ("Overall", PLAN, [43.5, 0])],
+        title="SOUTH ELEVATION", sub="Entrance side", photo_gaps=(1, 2, 3) if S.WALK_WINDOW else (),      # the window is known from the photo only
+        chains=[("First floor", PLAN, [43.5, 38.0, *((33.7, 29.7) if S.WALK_WINDOW else ()), 24.0, *S.MAIN[::-1], 13.3, 0]), ("Ground floor", PHOTO, [43.0, 24.0, 22.6, 20.0, 13.6, 12.0, 7.2, 4.6, 1.0]), ("Overall", PLAN, [43.5, 0])],
         tags=[((33.5, 20.2), (39.5, 21.6), "Stair cabin, with the water tank moved up here", GUESS), ((18.0, 12.4), (18.0, 15.6), "Roof parapet, same blue band as below", GUESS), ((8.0, 10.25), (8.0, 15.6), "Roof slab over the entrance", PHOTO),
-              ((31.7, 5.6), (35.6, 5.6), "Window in the walk-path wall (not in plan v7)", PHOTO), ((19.2, 4.6), None, "Main door", PLAN), ((15.4, 8.6), None, "Entrance, 7 ft x 8 ft, with its plan v7 lights", PLAN), ((6.6, 6.4), None, "Kitchen wall, no window", PLAN),
+              ((31.7, 5.6), (35.6, 5.6), "Window in the walk-path wall (not in plan v7)", PHOTO) if S.WALK_WINDOW else ((31.0, 5.6), None, "Walk-path wall, closed", PLAN), ((19.2, 4.6), None, "Main door", PLAN), ((15.4, 8.6), None, "Entrance, 7 ft x 8 ft, with its plan v7 lights", PLAN), ((6.6, 6.4), None, "Kitchen wall, no window", PLAN),
               ((11.0, 1.6), None, "Parapet with the panel hanging below it", PHOTO), ((33.0, -4.4), None, "Outside stair with sloping wall and blue edge", PHOTO), ((40.6, 1.3), (45.8, 3.6), "AC unit where it is now", PHOTO), ((49.0, -2.0), (49.0, .8), "Awning, side view", PHOTO),
               ((16.6, -6.6), None, "Ground-floor doors and pink lower wall", PHOTO), ((9.6, -8.4), None, "Steel railing", PHOTO)]),
 }
@@ -144,7 +144,7 @@ def sheet(face):
 
 
 if __name__ == "__main__":
-    out = os.path.join(finish.HERE, "out")
+    out = os.path.join(finish.HERE, "out", *(() if S.WALK_WINDOW else ("walk_wall_closed",)))
     os.makedirs(out, exist_ok=True)
     for v in sys.argv[1:]:
         where = finish.WORK if os.environ.get("ELEV_DRAFT") else out

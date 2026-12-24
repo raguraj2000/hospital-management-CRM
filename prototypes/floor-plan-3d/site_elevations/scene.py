@@ -12,7 +12,8 @@ PAR = 3.4                                              # parapet top above FFL, 
 SHUTTERS = [(1.53, 8.54), (11.77, 18.78)]              # plan v7: 7 ft each
 DOOR3 = (27.0, 30.0)                                   # plan v7: 3 ft
 MAIN = (17.55, 20.76)                                    # main door, along v (plan v7)
-WIN = (29.7, 33.7, 3.4, 7.0)                           # window in the stair-side wall (photo): v0, v1, sill, head
+WALK_WINDOW = False                                    # opening seen on site; the owner wants it closed, as plan v7 draws it
+WIN = (29.7, 33.7, 3.4, 7.0)                           # that opening (photo): v0, v1, sill, head
 APEX, FOOT, SLOPE = 24.0, 43.0, 0.63                   # outside stair: top of slope, foot (v), rise per foot
 SHOP_A, SHOP_B, SHOP_C = (2.2, 10.6), (15.2, 23.3), (27.8, 36.4)   # ground-floor shopfronts (photo, +/- 1 ft)
 FT = "/usr/share/fonts/truetype/liberation/LiberationSans-"
@@ -216,12 +217,13 @@ def first_floor():
     wall("white", "v", 35.3, 35.6, 28, 38, 0, CEIL)
     # stair-side wall with its window (the brick wall in the photo), plastered and painted
     v0, v1, s, h = WIN
-    wall("white", "v", 39.0, 39.5, 24, 38.0, PAR, ROOF, [(v0, v1, s, h)])
+    wall("white", "v", 39.0, 39.5, 24, 38.0, PAR, ROOF, [(v0, v1, s, h)] if WALK_WINDOW else [])
     box("blue", 39.45, 39.66, APEX, 38.65, PAR - .28, PAR)         # carries the parapet line round to the stair
     box("paleblue", 39.5, 39.53, 24, 38.0, 7.75, 7.84)
     for v in (24.0, 37.05):                              # the two concrete columns, kept as pale pilasters
         box("paleblue", 39.45, 39.62, v, v + .95, PAR, ROOF)
-    window_south(v0, v1, 39.5, s, h)
+    if WALK_WINDOW:
+        window_south(v0, v1, 39.5, s, h)
     # entrance: bench, planters, lights
     box("oak", 36.3, 40.3, 13.35, 14.6, 1.3, 1.5)
     for u in (36.5, 40.0):
